@@ -1,0 +1,9 @@
+.venv/
+.assets/
+*.log
+__pycache__/
+cpu-results/
+test-run/
+logs/
+*.pt
+*.zip

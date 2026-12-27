@@ -18,18 +18,25 @@ jax.config.update("jax_default_matmul_precision", "highest")
 import sys, numpy as np
 from pathlib import Path
 name = sys.argv[1]
+cpu = "--cpu" in sys.argv
+test = "--test" in sys.argv
+if cpu:
+    torch.set_num_threads(4)
+    torch.set_num_interop_threads(1)
 variants = {"baseline":{}, "scale_2048": {"num_envs":2048},
             "box_target_strong":{"box_target":40.0},
             "qpos_strong":{"robot_target_qpos":30.0},
             "no_approach":{"gripper_box":0.0}}
+if cpu:
+    variants["scale_32"] = {"num_envs":32}
 changes=variants[name]
-NUM_ENVS = changes.get("num_envs",4096)
-MAX_ITERS = 1001
+NUM_ENVS = changes.get("num_envs",64 if cpu else 4096)
+MAX_ITERS = 6 if test else 1001
 SAVE_INTERVAL = 50
 SEED = 1
 EXP_NAME = name  # str или None → имя с датой
 RESUME = None  # путь к чекпоинту или None
-DEVICE = "cuda:0"
+DEVICE = "cpu" if cpu else "cuda:0"
 
 # --- config.py ---
 ENV_NAME = "PandaPickCube"
@@ -88,7 +95,7 @@ args = SimpleNamespace(
 )
 
 device = args.device
-device_rank = int(device.split(":")[-1]) if "cuda" in device else 0
+device_rank = int(device.split(":")[-1]) if "cuda" in device else None
 
 log_dir = resolve_log_dir(args.exp_name, args.resume)
 
@@ -101,24 +108,31 @@ print()
 
 env_cfg = registry.get_default_config(ENV_NAME)
 torch.manual_seed(SEED)
-assert torch.cuda.is_available() and jax.default_backend()=="gpu"
+if cpu:
+    env_cfg.impl="jax"
+else:
+    assert torch.cuda.is_available() and jax.default_backend()=="gpu"
 out=Path(log_dir)
 for key,value in changes.items():
     if key!="num_envs":
         env_cfg.reward_config.scales[key]=value
 settings=dict(num_envs=NUM_ENVS, seed=SEED, max_iters=MAX_ITERS, save_interval=SAVE_INTERVAL,
-              scales=env_cfg.reward_config.scales.to_dict(), gpu=torch.cuda.get_device_name())
+              scales=env_cfg.reward_config.scales.to_dict(), gpu="CPU" if cpu else torch.cuda.get_device_name())
 (out/'settings.json').write_text(json.dumps(settings,indent=2))
 raw_env = registry.load(ENV_NAME, config=env_cfg)
 
-brax_env = wrapper_torch.RSLRLBraxWrapper(
-    raw_env,
-    num_actors=args.num_envs,
-    seed=args.seed,
-    episode_length=env_cfg.episode_length,
-    action_repeat=1,
-    device_rank=device_rank,
-)
+if cpu:
+    from panda_cpu import PandaCPU, evaluate
+    brax_env = PandaCPU(raw_env, NUM_ENVS, SEED, env_cfg.episode_length)
+else:
+    brax_env = wrapper_torch.RSLRLBraxWrapper(
+        raw_env,
+        num_actors=args.num_envs,
+        seed=args.seed,
+        episode_length=env_cfg.episode_length,
+        action_repeat=1,
+        device_rank=device_rank,
+    )
 brax_env.cfg = {}
 brax_env.device=torch.device(device)
 
@@ -144,20 +158,26 @@ print("  Начинаю обучение...")
 print("=" * 60)
 print()
 
-t_start = time.time()
-runner.learn(
-    num_learning_iterations=args.max_iters,
-    init_at_random_ep_len=False,
-)
-elapsed = time.time() - t_start
+finished = out / f"model_{MAX_ITERS-1}.pt"
+if cpu and finished.exists() and (out/"seconds.txt").exists():
+    runner.load(str(finished))
+    elapsed = float((out/"seconds.txt").read_text())
+else:
+    t_start = time.time()
+    runner.learn(
+        num_learning_iterations=args.max_iters,
+        init_at_random_ep_len=False,
+    )
+    elapsed = time.time() - t_start
 
-print()
-print("=" * 60)
-print(f"  Обучение завершено за {elapsed:.0f} с ({elapsed / 60:.1f} мин)")
-print(f"  Логи и чекпоинты: {log_dir}")
-print("=" * 60)
-runner.logger.writer.flush()
-runner.logger.writer.close()
+    print()
+    print("=" * 60)
+    print(f"  Обучение завершено за {elapsed:.0f} с ({elapsed / 60:.1f} мин)")
+    print(f"  Логи и чекпоинты: {log_dir}")
+    print("=" * 60)
+    (out/"seconds.txt").write_text(str(elapsed))
+    runner.logger.writer.flush()
+    runner.logger.writer.close()
 (out/"seconds.txt").write_text(str(elapsed))
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 import matplotlib.pyplot as plt
@@ -263,13 +283,19 @@ def rollout_single_episode(env, policy, rng, episode_length, is_dict_obs,
 
 
 policy=runner.get_inference_policy(device=device)
-reset,step=jax.jit(raw_env.reset),jax.jit(raw_env.step)
-episodes=[]
-for ep in range(10):
-    _,reward,grasp,success,error=rollout_single_episode(raw_env,policy,jax.random.PRNGKey(SEED+ep),
-        env_cfg.episode_length,isinstance(raw_env.observation_size,dict),reset,step)
-    episodes.append(dict(seed=SEED+ep,reward=reward,grasp=bool(grasp),success=bool(success),error_m=error))
+if cpu:
+    print("Inference: 10 episodes")
+    episodes=evaluate(raw_env,policy,SEED,env_cfg.episode_length)
     (out/"episodes.json").write_text(json.dumps(episodes,indent=2))
+else:
+    reset,step=jax.jit(raw_env.reset),jax.jit(raw_env.step)
+    episodes=[]
+    for ep in range(10):
+        print(f"Inference {ep+1}/10",flush=True)
+        _,reward,grasp,success,error=rollout_single_episode(raw_env,policy,jax.random.PRNGKey(SEED+ep),
+            env_cfg.episode_length,isinstance(raw_env.observation_size,dict),reset,step)
+        episodes.append(dict(seed=SEED+ep,reward=reward,grasp=bool(grasp),success=bool(success),error_m=error))
+        (out/"episodes.json").write_text(json.dumps(episodes,indent=2))
 result=dict(name=name,**settings,mean_reward=curve[-1].value,seconds=elapsed,
             grasps=sum(x["grasp"] for x in episodes),SR=sum(x["success"] for x in episodes)/10,
             mean_error_m=float(np.mean([x["error_m"] for x in episodes])))
