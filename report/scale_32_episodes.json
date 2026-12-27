@@ -1,0 +1,72 @@
+[
+  {
+    "seed": 1,
+    "reward": 451.0695370435715,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.38339062994865086
+  },
+  {
+    "seed": 2,
+    "reward": 327.4425420165062,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.3929378909100961
+  },
+  {
+    "seed": 3,
+    "reward": 360.0470703840256,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.45076464853151577
+  },
+  {
+    "seed": 4,
+    "reward": 443.0545589327812,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.42827001759110284
+  },
+  {
+    "seed": 5,
+    "reward": 434.79154431819916,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.5382711213101288
+  },
+  {
+    "seed": 6,
+    "reward": 429.4631841778755,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.2992226767285379
+  },
+  {
+    "seed": 7,
+    "reward": 368.398674428463,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.36019616862312986
+  },
+  {
+    "seed": 8,
+    "reward": 264.6693750023842,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.4704358709532731
+  },
+  {
+    "seed": 9,
+    "reward": 443.5992367863655,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.4790783390303938
+  },
+  {
+    "seed": 10,
+    "reward": 362.02583545446396,
+    "grasp": false,
+    "success": false,
+    "error_m": 0.35774404393682924
+  }
+]

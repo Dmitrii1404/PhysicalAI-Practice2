@@ -1,0 +1,19 @@
+{
+  "name": "baseline",
+  "num_envs": 64,
+  "seed": 1,
+  "max_iters": 1001,
+  "save_interval": 50,
+  "scales": {
+    "box_target": 8.0,
+    "gripper_box": 4.0,
+    "no_floor_collision": 0.25,
+    "robot_target_qpos": 0.3
+  },
+  "gpu": "CPU",
+  "mean_reward": 613.6112060546875,
+  "seconds": 772.698379278183,
+  "grasps": 0,
+  "SR": 0.0,
+  "mean_error_m": 0.4058235583719859
+}

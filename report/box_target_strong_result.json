@@ -1,0 +1,19 @@
+{
+  "name": "box_target_strong",
+  "num_envs": 64,
+  "seed": 1,
+  "max_iters": 1001,
+  "save_interval": 50,
+  "scales": {
+    "box_target": 40.0,
+    "gripper_box": 4.0,
+    "no_floor_collision": 0.25,
+    "robot_target_qpos": 0.3
+  },
+  "gpu": "CPU",
+  "mean_reward": 652.3064575195312,
+  "seconds": 806.6659023761749,
+  "grasps": 0,
+  "SR": 0.0,
+  "mean_error_m": 0.4001448089971008
+}
